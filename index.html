@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Dopamine Waveform — パーソナルダッシュボード</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #F2F2F7;
+    --bg-elevated: #FFFFFF;
+    --card: #F2F2F7;
+    --card-elevated: #E5E5EA;
+    --green: #34C759;
+    --orange: #FF9500;
+    --red: #FF3B30;
+    --blue: #007AFF;
+    --text: #1C1C1E;
+    --text-secondary: #8E8E93;
+    --radius: 16px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "SF Pro Display", "Hiragino Sans", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.6;
+    padding: max(20px, env(safe-area-inset-top)) 20px max(40px, env(safe-area-inset-bottom));
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  /* ---------- Header ---------- */
+  header { padding: 12px 4px 24px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  header .titles { flex: 1; min-width: 240px; }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .subtitle { color: var(--text-secondary); font-size: 14px; margin-top: 2px; }
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    background: var(--bg-elevated); color: var(--text); border: none; border-radius: 12px;
+    padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: background 0.2s;
+  }
+  .btn:hover { background: var(--card-elevated); }
+  .btn.primary { background: var(--blue); color: #FFFFFF; }
+  .btn.primary:hover { background: #0071E3; }
+  .btn.subtle { color: var(--text-secondary); }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--bg-elevated);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  section { margin-bottom: 20px; }
+  .section-title { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 12px; padding-left: 4px; }
+  .section-note { color: var(--text-secondary); font-size: 13px; font-weight: 400; margin-left: 8px; }
+
+  /* ---------- Input form ---------- */
+  #entry-form .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .input-group { background: var(--card); border-radius: 12px; padding: 14px 16px; }
+  .input-group .label-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .input-group label { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+  .input-group .value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 2px;
+    background: var(--card-elevated); outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 26px; height: 26px; border-radius: 50%;
+    background: #FFFFFF; cursor: pointer; border: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.22), 0 0 0 0.5px rgba(0,0,0,0.04);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF; cursor: pointer; border: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.22), 0 0 0 0.5px rgba(0,0,0,0.04);
+  }
+  input[type="date"] {
+    background: var(--card); color: var(--text); border: none; border-radius: 10px;
+    padding: 8px 12px; font-family: inherit; font-size: 15px; font-weight: 600;
+    color-scheme: light;
+  }
+
+  .toggle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 12px; }
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card); border-radius: 12px; padding: 12px 14px; cursor: pointer;
+  }
+  .toggle-row span { font-size: 14px; font-weight: 500; }
+  .switch { position: relative; width: 48px; height: 29px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .track {
+    position: absolute; inset: 0; background: var(--card-elevated); border-radius: 15px;
+    transition: background 0.25s;
+  }
+  .switch .track::before {
+    content: ""; position: absolute; width: 25px; height: 25px; border-radius: 50%;
+    background: #FFFFFF; top: 2px; left: 2px; transition: transform 0.25s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .switch input:checked + .track { background: var(--green); }
+  .switch input:checked + .track.warn { background: var(--red); }
+  .switch input:checked + .track::before { transform: translateX(19px); }
+
+  .seg { display: inline-flex; background: var(--card-elevated); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button {
+    border: none; background: transparent; color: var(--text-secondary); font-family: inherit;
+    font-size: 13px; font-weight: 600; padding: 7px 16px; border-radius: 8px; cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  .seg button.active { background: #FFFFFF; color: var(--text); }
+
+  .form-footer { display: flex; align-items: center; gap: 14px; margin-top: 16px; flex-wrap: wrap; }
+  .save-btn {
+    background: var(--blue); color: #fff; border: none; border-radius: 12px;
+    padding: 13px 32px; font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
+    transition: opacity 0.2s;
+  }
+  .save-btn:active { opacity: 0.7; }
+  #save-status { color: var(--green); font-size: 14px; font-weight: 600; opacity: 0; transition: opacity 0.4s; }
+
+  /* ---------- KPI ---------- */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .kpi {
+    background: var(--bg-elevated); border-radius: var(--radius); padding: 18px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .kpi .kpi-label { font-size: 12px; color: var(--text-secondary); font-weight: 600; letter-spacing: 0.02em; }
+  .kpi .kpi-value { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .kpi .kpi-unit { font-size: 15px; font-weight: 600; color: var(--text-secondary); margin-left: 2px; }
+  .kpi .kpi-sub { font-size: 12px; color: var(--text-secondary); }
+
+  /* ---------- Period filter ---------- */
+  .filter-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+
+  /* ---------- Charts ---------- */
+  .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 16px; }
+  .chart-card { background: var(--bg-elevated); border-radius: var(--radius); padding: 20px; }
+  .chart-card h3 { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+  .chart-card .chart-desc { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; }
+  .chart-wrap { position: relative; height: 260px; }
+
+  /* ---------- Heatmap ---------- */
+  .heatmap { display: grid; gap: 4px; margin-top: 8px; }
+  .heatmap .hm-cell {
+    aspect-ratio: 1.6; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: rgba(0,0,0,0.65); font-variant-numeric: tabular-nums;
+  }
+  .heatmap .hm-head { background: transparent !important; color: var(--text-secondary); font-weight: 600; aspect-ratio: auto; padding: 2px 0; }
+
+  /* ---------- Insights ---------- */
+  .insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+  .insight {
+    background: var(--bg-elevated); border-radius: var(--radius); padding: 18px;
+    border-left: 3px solid var(--blue);
+  }
+  .insight.positive { border-left-color: var(--green); }
+  .insight.negative { border-left-color: var(--red); }
+  .insight .insight-tag { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 6px; }
+  .insight p { font-size: 14px; font-weight: 500; }
+  .insight strong { font-size: 17px; font-weight: 800; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-secondary); }
+  .empty-state p { margin-bottom: 20px; font-size: 15px; }
+
+  footer { margin-top: 40px; text-align: center; color: var(--text-secondary); font-size: 12px; }
+
+  @media (max-width: 600px) {
+    body { padding-left: 14px; padding-right: 14px; }
+    h1 { font-size: 23px; }
+    .kpi .kpi-value { font-size: 28px; }
+    .chart-wrap { height: 220px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="titles">
+    <h1>Dopamine Waveform</h1>
+    <div class="subtitle">前頭前野リソースとエネルギー波形の自己観察ダッシュボード</div>
+  </div>
+  <div class="header-actions">
+    <button class="btn" id="btn-export">CSVエクスポート</button>
+    <button class="btn" id="btn-import">CSVインポート</button>
+    <button class="btn subtle" id="btn-demo">デモデータ投入</button>
+    <input type="file" id="import-file" accept=".csv" hidden>
+  </div>
+</header>
+
+<!-- ======== 入力フォーム ======== -->
+<section>
+  <div class="section-title">今日の記録<span class="section-note">30秒で完了</span></div>
+  <div class="card" id="entry-form">
+    <div style="margin-bottom:16px; display:flex; align-items:center; gap:12px;">
+      <label style="color:var(--text-secondary); font-size:13px; font-weight:600;">日付</label>
+      <input type="date" id="f-date">
+    </div>
+
+    <div class="form-grid">
+      <div class="input-group">
+        <div class="label-row"><label>睡眠の質</label><span class="value" id="v-sleep">70</span></div>
+        <input type="range" id="f-sleep" min="0" max="100" value="70">
+      </div>
+      <div class="input-group">
+        <div class="label-row"><label>朝のSNSスクロール時間（分）</label><span class="value" id="v-sns">0</span></div>
+        <input type="range" id="f-sns" min="0" max="60" value="0">
+      </div>
+      <div class="input-group">
+        <div class="label-row"><label>エネルギーレベル</label><span class="value" id="v-energy">5</span></div>
+        <input type="range" id="f-energy" min="1" max="10" value="5">
+      </div>
+      <div class="input-group">
+        <div class="label-row"><label>集中力スコア</label><span class="value" id="v-focus">5</span></div>
+        <input type="range" id="f-focus" min="1" max="10" value="5">
+      </div>
+      <div class="input-group">
+        <div class="label-row"><label>気分スコア</label><span class="value" id="v-mood">5</span></div>
+        <input type="range" id="f-mood" min="1" max="10" value="5">
+      </div>
+      <div class="input-group">
+        <div class="label-row"><label>カフェイン摂取タイミング</label></div>
+        <div class="seg" id="f-caffeine">
+          <button data-val="morning">朝</button>
+          <button data-val="noon">昼</button>
+          <button data-val="evening">夕</button>
+          <button data-val="none" class="active">なし</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:18px; font-size:13px; font-weight:700; color:var(--red);">衝動行動</div>
+    <div class="toggle-grid">
+      <label class="toggle-row"><span>マスターベーション</span><span class="switch"><input type="checkbox" id="f-masturbation"><span class="track warn"></span></span></label>
+      <label class="toggle-row"><span>衝動買い</span><span class="switch"><input type="checkbox" id="f-impulseBuy"><span class="track warn"></span></span></label>
+      <label class="toggle-row"><span>スナック菓子</span><span class="switch"><input type="checkbox" id="f-snack"><span class="track warn"></span></span></label>
+    </div>
+
+    <div style="margin-top:18px; font-size:13px; font-weight:700; color:var(--green);">良い習慣</div>
+    <div class="toggle-grid">
+      <label class="toggle-row"><span>ヨガ</span><span class="switch"><input type="checkbox" id="f-yoga"><span class="track"></span></span></label>
+      <label class="toggle-row"><span>読書</span><span class="switch"><input type="checkbox" id="f-reading"><span class="track"></span></span></label>
+      <label class="toggle-row"><span>散歩</span><span class="switch"><input type="checkbox" id="f-walk"><span class="track"></span></span></label>
+      <label class="toggle-row"><span>楽器練習</span><span class="switch"><input type="checkbox" id="f-instrument"><span class="track"></span></span></label>
+      <label class="toggle-row"><span>創作活動（詩・写真等）</span><span class="switch"><input type="checkbox" id="f-creative"><span class="track"></span></span></label>
+      <label class="toggle-row"><span>深い会話・交流</span><span class="switch"><input type="checkbox" id="f-conversation"><span class="track"></span></span></label>
+    </div>
+
+    <div class="form-footer">
+      <button class="save-btn" id="btn-save">保存する</button>
+      <span id="save-status">✓ 保存しました</span>
+    </div>
+  </div>
+</section>
+
+<div id="dashboard">
+  <!-- ======== KPI ======== -->
+  <section>
+    <div class="section-title">サマリー</div>
+    <div class="kpi-grid" id="kpi-grid"></div>
+  </section>
+
+  <!-- ======== グラフ ======== -->
+  <section>
+    <div class="section-title">波形と分析</div>
+    <div class="filter-bar">
+      <div class="seg" id="period-filter">
+        <button data-days="7">7日</button>
+        <button data-days="28" class="active">28日</button>
+        <button data-days="90">90日</button>
+        <button data-days="0">全期間</button>
+      </div>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-card" style="grid-column: 1 / -1;">
+        <h3>前頭前野リソース（自己制御力）の波形</h3>
+        <div class="chart-desc">赤の縦線＝衝動行動があった日 ・ 破線＝臨界点 30%</div>
+        <div class="chart-wrap" style="height:300px;"><canvas id="chart-pfc"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>ドーパミン消耗スコアの推移</h3>
+        <div class="chart-desc">日別の「エネルギー漏れ」の大きさ（緑→黄→赤）</div>
+        <div class="chart-wrap"><canvas id="chart-depletion"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>集中力 × 睡眠の質</h3>
+        <div class="chart-desc">相関散布図（赤＝衝動行動あり／緑＝なし）</div>
+        <div class="chart-wrap"><canvas id="chart-scatter"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>良い習慣の達成率</h3>
+        <div class="chart-desc">期間内の実施率（%）</div>
+        <div class="chart-wrap"><canvas id="chart-habits"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>行動別の集中力への影響</h3>
+        <div class="chart-desc">集中力スコアとの相関係数（緑＝高める／赤＝下げる）</div>
+        <div class="chart-wrap"><canvas id="chart-corr"></canvas></div>
+      </div>
+      <div class="chart-card" style="grid-column: 1 / -1;">
+        <h3>週次ヒートマップ（集中力）</h3>
+        <div class="chart-desc">曜日 × 週で見る「調子の良い曜日」</div>
+        <div class="heatmap" id="heatmap"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== インサイト ======== -->
+  <section>
+    <div class="section-title">自動インサイト</div>
+    <div class="insight-grid" id="insight-grid"></div>
+  </section>
+</div>
+
+<div class="empty-state" id="empty-state" style="display:none;">
+  <p>まだデータがありません。上のフォームから今日の記録を始めるか、<br>デモデータで動作を確認できます。</p>
+  <button class="btn primary" onclick="seedDemo()">デモデータを投入する（28日分）</button>
+</div>
+
+<footer>Dopamine Waveform Dashboard — Phase 1（手動入力・可視化・インサイト）／ データはこのブラウザ内（localStorage）にのみ保存されます</footer>
+
+<script>
+"use strict";
+/* =====================================================
+   データモデル
+   entry = { date:"YYYY-MM-DD", sleepQuality:0-100, snsMinutes:0-60,
+             energy:1-10, focus:1-10, mood:1-10,
+             masturbation, impulseBuy, snack,
+             yoga, reading, walk, instrument, creative, conversation : bool,
+             caffeine: "morning"|"noon"|"evening"|"none" }
+   ===================================================== */
+const STORAGE_KEY = "ddw_entries_v1";
+const BOOL_FIELDS = ["masturbation","impulseBuy","snack","yoga","reading","walk","instrument","creative","conversation"];
+const NUM_FIELDS = ["sleepQuality","snsMinutes","energy","focus","mood"];
+const HABITS = [
+  ["yoga","ヨガ"],["reading","読書"],["walk","散歩"],
+  ["instrument","楽器練習"],["creative","創作活動"],["conversation","深い会話"]
+];
+const IMPULSES = [["masturbation","マスターベーション"],["impulseBuy","衝動買い"],["snack","スナック菓子"]];
+
+let entries = load();
+let periodDays = 28;
+let charts = {};
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch (e) { return {}; }
+}
+function persist() { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+
+function sortedEntries() {
+  return Object.values(entries).sort((a, b) => a.date.localeCompare(b.date));
+}
+function todayStr(d = new Date()) {
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0"), dd = String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${dd}`;
+}
+
+/* =====================================================
+   独自指標の算出
+   ドーパミン消耗スコア（0-100）:
+     SNS時間・衝動行動・睡眠不足・夕方カフェインによる「エネルギー漏れ」の合計
+   前頭前野（PFC）リソース推定値（0-100%）:
+     前日値の持ち越し(30%) + 当日の回復(睡眠・良い習慣) - 消耗
+   ===================================================== */
+function depletionScore(e) {
+  let s = 0;
+  s += (e.snsMinutes / 60) * 25;
+  s += e.masturbation ? 25 : 0;
+  s += e.impulseBuy ? 15 : 0;
+  s += e.snack ? 10 : 0;
+  s += ((100 - e.sleepQuality) / 100) * 15;
+  s += e.caffeine === "evening" ? 10 : 0;
+  return Math.min(100, Math.round(s));
+}
+function habitCount(e) { return HABITS.reduce((n, [k]) => n + (e[k] ? 1 : 0), 0); }
+function hasImpulse(e) { return IMPULSES.some(([k]) => e[k]); }
+
+function computeSeries(list) {
+  // list: 日付昇順。PFCは前日からの波形として算出する
+  let prev = 60;
+  return list.map(e => {
+    const dep = depletionScore(e);
+    const recovery = e.sleepQuality * 0.55 + habitCount(e) * 6 + 8;
+    let pfc = 0.3 * prev + 0.7 * recovery - 0.5 * dep;
+    pfc = Math.max(0, Math.min(100, Math.round(pfc)));
+    prev = pfc;
+    return { ...e, depletion: dep, pfc, impulse: hasImpulse(e), habits: habitCount(e) };
+  });
+}
+
+function filtered(series) {
+  if (periodDays === 0) return series;
+  return series.slice(-periodDays);
+}
+
+/* ===================================================== 統計 ===================================================== */
+const mean = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : NaN;
+function pearson(xs, ys) {
+  const n = xs.length;
+  if (n < 3) return NaN;
+  const mx = mean(xs), my = mean(ys);
+  let num = 0, dx = 0, dy = 0;
+  for (let i = 0; i < n; i++) { num += (xs[i]-mx)*(ys[i]-my); dx += (xs[i]-mx)**2; dy += (ys[i]-my)**2; }
+  if (dx === 0 || dy === 0) return NaN;
+  return num / Math.sqrt(dx * dy);
+}
+const fmt1 = v => (Math.round(v*10)/10).toFixed(1);
+
+/* ===================================================== フォーム ===================================================== */
+const $ = id => document.getElementById(id);
+let caffeineVal = "none";
+
+["sleep","sns","energy","focus","mood"].forEach(k => {
+  $("f-"+k).addEventListener("input", () => { $("v-"+k).textContent = $("f-"+k).value; });
+});
+$("f-caffeine").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  caffeineVal = b.dataset.val;
+  $("f-caffeine").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+});
+$("f-date").value = todayStr();
+$("f-date").addEventListener("change", () => fillForm($("f-date").value));
+
+function fillForm(date) {
+  const e = entries[date];
+  const set = (id, v) => { $(id).value = v; };
+  if (e) {
+    set("f-sleep", e.sleepQuality); set("f-sns", e.snsMinutes);
+    set("f-energy", e.energy); set("f-focus", e.focus); set("f-mood", e.mood);
+    BOOL_FIELDS.forEach(k => $("f-"+k).checked = !!e[k]);
+    caffeineVal = e.caffeine || "none";
+  } else {
+    set("f-sleep", 70); set("f-sns", 0); set("f-energy", 5); set("f-focus", 5); set("f-mood", 5);
+    BOOL_FIELDS.forEach(k => $("f-"+k).checked = false);
+    caffeineVal = "none";
+  }
+  $("v-sleep").textContent = $("f-sleep").value;
+  $("v-sns").textContent = $("f-sns").value;
+  $("v-energy").textContent = $("f-energy").value;
+  $("v-focus").textContent = $("f-focus").value;
+  $("v-mood").textContent = $("f-mood").value;
+  $("f-caffeine").querySelectorAll("button").forEach(x => x.classList.toggle("active", x.dataset.val === caffeineVal));
+}
+
+$("btn-save").addEventListener("click", () => {
+  const date = $("f-date").value;
+  if (!date) return;
+  entries[date] = {
+    date,
+    sleepQuality: +$("f-sleep").value, snsMinutes: +$("f-sns").value,
+    energy: +$("f-energy").value, focus: +$("f-focus").value, mood: +$("f-mood").value,
+    caffeine: caffeineVal,
+    ...Object.fromEntries(BOOL_FIELDS.map(k => [k, $("f-"+k).checked]))
+  };
+  persist();
+  renderAll();
+  const st = $("save-status");
+  st.style.opacity = 1;
+  setTimeout(() => st.style.opacity = 0, 2000);
+});
+
+/* ===================================================== KPI ===================================================== */
+function renderKPI(series) {
+  const last7 = series.slice(-7);
+  const now = new Date();
+  const thisMonth = series.filter(e => {
+    const d = new Date(e.date + "T00:00:00");
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  });
+  const impulseDays = thisMonth.filter(e => e.impulse).length;
+  const habitDays = thisMonth.filter(e => e.habits > 0).length;
+  const kpis = [
+    { label: "平均睡眠の質（7日）", value: fmt1(mean(last7.map(e=>e.sleepQuality))), unit: "", color: "var(--blue)" },
+    { label: "平均集中力（7日）", value: fmt1(mean(last7.map(e=>e.focus))), unit: "/10", color: "var(--green)" },
+    { label: "平均エネルギー（7日）", value: fmt1(mean(last7.map(e=>e.energy))), unit: "/10", color: "var(--green)" },
+    { label: "今月の衝動行動", value: impulseDays, unit: "日", color: impulseDays > 7 ? "var(--red)" : "var(--orange)" },
+    { label: "今月の良い習慣達成", value: habitDays, unit: "日", color: "var(--green)" },
+    { label: "平均ドーパミン消耗", value: fmt1(mean(last7.map(e=>e.depletion))), unit: "/100", color: "var(--orange)" },
+    { label: "PFCリソース推定（今日）", value: series.length ? series[series.length-1].pfc : "–", unit: "%", color: "var(--blue)" },
+    { label: "記録日数", value: series.length, unit: "日", color: "var(--text)" },
+  ];
+  $("kpi-grid").innerHTML = kpis.map(k => `
+    <div class="kpi">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value" style="color:${k.color}">${Number.isNaN(+k.value) && k.value !== "–" ? "–" : k.value}<span class="kpi-unit">${k.unit}</span></div>
+    </div>`).join("");
+}
+
+/* ===================================================== グラフ ===================================================== */
+Chart.defaults.color = "#8E8E93";
+Chart.defaults.font.family = '"SF Pro Display","Hiragino Sans","Noto Sans JP",sans-serif';
+Chart.defaults.borderColor = "rgba(60,60,67,0.12)";
+Chart.defaults.animation.duration = 400;
+Chart.defaults.plugins.legend.display = false;
+Chart.defaults.plugins.tooltip.backgroundColor = "#FFFFFF";
+Chart.defaults.plugins.tooltip.titleColor = "#1C1C1E";
+Chart.defaults.plugins.tooltip.bodyColor = "#3C3C43";
+Chart.defaults.plugins.tooltip.borderColor = "rgba(60,60,67,0.2)";
+Chart.defaults.plugins.tooltip.borderWidth = 1;
+Chart.defaults.plugins.tooltip.padding = 10;
+Chart.defaults.plugins.tooltip.cornerRadius = 10;
+Chart.defaults.plugins.tooltip.titleFont = { weight: "700" };
+
+// 衝動行動日の赤い縦線を描くプラグイン
+const impulseLines = {
+  id: "impulseLines",
+  afterDatasetsDraw(chart, _args, opts) {
+    if (!opts.flags) return;
+    const { ctx, chartArea, scales } = chart;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,59,48,0.4)";
+    ctx.lineWidth = 2;
+    opts.flags.forEach((flag, i) => {
+      if (!flag) return;
+      const x = scales.x.getPixelForValue(i);
+      ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, chartArea.bottom); ctx.stroke();
+    });
+    ctx.restore();
+  }
+};
+
+function mkChart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id), cfg);
+}
+const dateLabel = d => d.slice(5).replace("-", "/");
+
+function renderCharts(series) {
+  const s = filtered(series);
+  const labels = s.map(e => dateLabel(e.date));
+
+  // 1. PFC波形
+  mkChart("chart-pfc", {
+    type: "line",
+    data: { labels, datasets: [
+      {
+        label: "PFCリソース", data: s.map(e => e.pfc),
+        borderColor: "#007AFF", borderWidth: 2.5, pointRadius: s.length > 40 ? 0 : 3,
+        pointBackgroundColor: s.map(e => e.impulse ? "#FF3B30" : "#007AFF"),
+        tension: 0.35, fill: { target: "origin" },
+        backgroundColor: ctx => {
+          const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, ctx.chart.height);
+          g.addColorStop(0, "rgba(0,122,255,0.25)"); g.addColorStop(1, "rgba(0,122,255,0)");
+          return g;
+        }
+      },
+      {
+        label: "臨界点 30%", data: s.map(() => 30),
+        borderColor: "#FF3B30", borderDash: [6,6], borderWidth: 1.5, pointRadius: 0, fill: false
+      }
+    ]},
+    options: {
+      maintainAspectRatio: false,
+      scales: { y: { min: 0, max: 100, ticks: { callback: v => v + "%" } } },
+      plugins: {
+        impulseLines: { flags: s.map(e => e.impulse) },
+        tooltip: { callbacks: { afterTitle: items => s[items[0].dataIndex].impulse ? "⚠ 衝動行動あり" : "" } }
+      }
+    },
+    plugins: [impulseLines]
+  });
+
+  // 2. ドーパミン消耗
+  mkChart("chart-depletion", {
+    type: "bar",
+    data: { labels, datasets: [{
+      label: "消耗スコア", data: s.map(e => e.depletion),
+      backgroundColor: s.map(e => e.depletion < 30 ? "#34C759" : e.depletion < 55 ? "#FF9500" : "#FF3B30"),
+      borderRadius: 5, borderSkipped: false
+    }]},
+    options: { maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
+  });
+
+  // 3. 散布図
+  const imp = s.filter(e => e.impulse), clean = s.filter(e => !e.impulse);
+  mkChart("chart-scatter", {
+    type: "scatter",
+    data: { datasets: [
+      { label: "衝動行動なし", data: clean.map(e => ({x: e.sleepQuality, y: e.focus, d: e.date})), backgroundColor: "#34C759", pointRadius: 5 },
+      { label: "衝動行動あり", data: imp.map(e => ({x: e.sleepQuality, y: e.focus, d: e.date})), backgroundColor: "#FF3B30", pointRadius: 5 }
+    ]},
+    options: {
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true, position: "bottom", labels: { usePointStyle: true, boxHeight: 6 } },
+        tooltip: { callbacks: { label: c => `${c.raw.d}: 睡眠 ${c.raw.x} / 集中 ${c.raw.y}` } }
+      },
+      scales: {
+        x: { min: 0, max: 100, title: { display: true, text: "睡眠の質" } },
+        y: { min: 0, max: 10, title: { display: true, text: "集中力" } }
+      }
+    }
+  });
+
+  // 4. 習慣達成率
+  const rates = HABITS.map(([k]) => s.length ? Math.round(100 * s.filter(e => e[k]).length / s.length) : 0);
+  mkChart("chart-habits", {
+    type: "bar",
+    data: { labels: HABITS.map(h => h[1]), datasets: [{
+      data: rates, backgroundColor: "#34C759", borderRadius: 6, borderSkipped: false, maxBarThickness: 44
+    }]},
+    options: {
+      maintainAspectRatio: false,
+      scales: { y: { min: 0, max: 100, ticks: { callback: v => v + "%" } } },
+      plugins: { tooltip: { callbacks: { label: c => `達成率 ${c.raw}%` } } }
+    }
+  });
+
+  // 5. 相関係数
+  const focusArr = s.map(e => e.focus);
+  const factors = [
+    ["睡眠の質", s.map(e => e.sleepQuality)],
+    ["朝のSNS時間", s.map(e => e.snsMinutes)],
+    ...HABITS.map(([k, name]) => [name, s.map(e => e[k] ? 1 : 0)]),
+    ...IMPULSES.map(([k, name]) => [name, s.map(e => e[k] ? 1 : 0)]),
+  ].map(([name, xs]) => [name, pearson(xs, focusArr)])
+   .filter(([, r]) => !Number.isNaN(r))
+   .sort((a, b) => b[1] - a[1]);
+  mkChart("chart-corr", {
+    type: "bar",
+    data: { labels: factors.map(f => f[0]), datasets: [{
+      data: factors.map(f => Math.round(f[1]*100)/100),
+      backgroundColor: factors.map(f => f[1] >= 0 ? "#34C759" : "#FF3B30"),
+      borderRadius: 5, borderSkipped: false
+    }]},
+    options: {
+      indexAxis: "y", maintainAspectRatio: false,
+      scales: { x: { min: -1, max: 1 } },
+      plugins: { tooltip: { callbacks: { label: c => `相関係数 ${c.raw}` } } }
+    }
+  });
+
+  // 6. ヒートマップ
+  renderHeatmap(s);
+}
+
+function renderHeatmap(s) {
+  const el = $("heatmap");
+  const byDate = Object.fromEntries(s.map(e => [e.date, e]));
+  if (!s.length) { el.innerHTML = ""; return; }
+  const last = new Date(s[s.length-1].date + "T00:00:00");
+  // 週の終端（日曜始まり・土曜終わり）に揃える
+  const end = new Date(last); end.setDate(end.getDate() + (6 - end.getDay()));
+  const weeks = Math.min(Math.max(Math.ceil(s.length / 7), 4), 12);
+  const dows = ["日","月","火","水","木","金","土"];
+  let html = `<div class="hm-cell hm-head"></div>` + dows.map(d => `<div class="hm-cell hm-head">${d}</div>`).join("");
+  for (let w = weeks - 1; w >= 0; w--) {
+    const weekStart = new Date(end); weekStart.setDate(end.getDate() - w*7 - 6);
+    const lab = `${weekStart.getMonth()+1}/${weekStart.getDate()}`;
+    html += `<div class="hm-cell hm-head" style="font-size:10px;">${lab}〜</div>`;
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(weekStart); day.setDate(weekStart.getDate() + d);
+      const e = byDate[todayStr(day)];
+      if (e) {
+        const t = (e.focus - 1) / 9; // 0..1
+        const alpha = 0.15 + t * 0.85;
+        html += `<div class="hm-cell" style="background:rgba(52,199,89,${alpha.toFixed(2)});" title="${e.date} 集中力 ${e.focus}">${e.focus}</div>`;
+      } else {
+        html += `<div class="hm-cell" style="background:var(--card-elevated);"></div>`;
+      }
+    }
+  }
+  el.style.gridTemplateColumns = "44px repeat(7, 1fr)";
+  el.innerHTML = html;
+}
+
+/* ===================================================== インサイト ===================================================== */
+function diffInsight(list, cond, valueFn) {
+  const a = list.filter(cond).map(valueFn);
+  const b = list.filter(e => !cond(e)).map(valueFn);
+  if (a.length < 3 || b.length < 3) return null;
+  return { withMean: mean(a), withoutMean: mean(b), n1: a.length, n2: b.length };
+}
+
+function renderInsights(series) {
+  const s = filtered(series);
+  const cards = [];
+
+  const m = diffInsight(s, e => e.masturbation, e => e.focus);
+  if (m) cards.push({
+    tag: "衝動行動 × 集中力", cls: m.withMean < m.withoutMean ? "negative" : "positive",
+    text: `マスターベーションがあった日の集中力は平均 <strong>${fmt1(m.withMean)}点</strong>、なかった日は <strong>${fmt1(m.withoutMean)}点</strong>（差：${fmt1(m.withoutMean - m.withMean)}点）`
+  });
+
+  // 睡眠→翌日の集中力
+  const good = [], bad = [];
+  for (let i = 0; i < s.length - 1; i++) {
+    const next = new Date(s[i].date + "T00:00:00"); next.setDate(next.getDate()+1);
+    if (s[i+1].date !== todayStr(next)) continue;
+    (s[i].sleepQuality >= 70 ? good : bad).push(s[i+1].focus);
+  }
+  if (good.length >= 3 && bad.length >= 3) {
+    const d = mean(good) - mean(bad);
+    cards.push({
+      tag: "睡眠 × 翌日", cls: d >= 0 ? "positive" : "negative",
+      text: `睡眠の質が70以上の翌日は、集中力が平均 <strong>${fmt1(Math.abs(d))}点${d >= 0 ? "高い" : "低い"}</strong>（${fmt1(mean(good))} vs ${fmt1(mean(bad))}）`
+    });
+  }
+
+  const y = diffInsight(s, e => e.yoga, e => e.focus);
+  if (y) cards.push({
+    tag: "ヨガ × 集中力", cls: y.withMean >= y.withoutMean ? "positive" : "negative",
+    text: `ヨガをした日は、しなかった日より集中力が <strong>${fmt1(Math.abs(y.withMean - y.withoutMean))}点${y.withMean >= y.withoutMean ? "高い" : "低い"}</strong>（${fmt1(y.withMean)} vs ${fmt1(y.withoutMean)}）`
+  });
+
+  const snsHigh = s.filter(e => e.snsMinutes > 20), snsLow = s.filter(e => e.snsMinutes <= 20);
+  if (snsHigh.length >= 3 && snsLow.length >= 3) {
+    const rHigh = 100 * snsHigh.filter(e => e.impulse).length / snsHigh.length;
+    const rLow = 100 * snsLow.filter(e => e.impulse).length / snsLow.length;
+    cards.push({
+      tag: "朝のSNS × 衝動行動", cls: rHigh > rLow ? "negative" : "positive",
+      text: `朝のSNS時間が20分を超えた日は、衝動行動の発生率が <strong>${fmt1(rHigh)}%</strong>（20分以下の日は ${fmt1(rLow)}%）`
+    });
+  }
+
+  const rd = diffInsight(s, e => e.reading, e => e.mood);
+  if (rd) cards.push({
+    tag: "読書 × 気分", cls: rd.withMean >= rd.withoutMean ? "positive" : "negative",
+    text: `読書をした日の気分は平均 <strong>${fmt1(rd.withMean)}点</strong>、しなかった日は <strong>${fmt1(rd.withoutMean)}点</strong>`
+  });
+
+  const w = diffInsight(s, e => e.walk, e => e.energy);
+  if (w) cards.push({
+    tag: "散歩 × エネルギー", cls: w.withMean >= w.withoutMean ? "positive" : "negative",
+    text: `散歩をした日のエネルギーは平均 <strong>${fmt1(w.withMean)}点</strong>、しなかった日は <strong>${fmt1(w.withoutMean)}点</strong>`
+  });
+
+  $("insight-grid").innerHTML = cards.length
+    ? cards.map(c => `<div class="insight ${c.cls}"><div class="insight-tag">${c.tag}</div><p>${c.text}</p></div>`).join("")
+    : `<div class="insight"><div class="insight-tag">データ蓄積中</div><p>各条件で3日分以上のデータが揃うと、行動と集中力・気分の関係を自動分析して表示します。</p></div>`;
+}
+
+/* ===================================================== CSV ===================================================== */
+const CSV_COLS = ["date", ...NUM_FIELDS, ...BOOL_FIELDS, "caffeine", "depletion", "pfc"];
+
+$("btn-export").addEventListener("click", () => {
+  const series = computeSeries(sortedEntries());
+  const rows = [CSV_COLS.join(",")];
+  series.forEach(e => rows.push(CSV_COLS.map(c => typeof e[c] === "boolean" ? (e[c] ? 1 : 0) : e[c]).join(",")));
+  const blob = new Blob(["﻿" + rows.join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `dopamine_waveform_${todayStr()}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$("btn-import").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", ev => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const lines = reader.result.replace(/^﻿/, "").split(/\r?\n/).filter(l => l.trim());
+    const header = lines[0].split(",").map(h => h.trim());
+    let count = 0;
+    lines.slice(1).forEach(line => {
+      const cells = line.split(",");
+      const row = Object.fromEntries(header.map((h, i) => [h, cells[i]]));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date || "")) return;
+      const e = { date: row.date, caffeine: ["morning","noon","evening","none"].includes(row.caffeine) ? row.caffeine : "none" };
+      NUM_FIELDS.forEach(k => e[k] = Math.max(0, +row[k] || 0));
+      BOOL_FIELDS.forEach(k => e[k] = row[k] === "1" || row[k] === "true");
+      entries[row.date] = e;
+      count++;
+    });
+    persist();
+    renderAll();
+    alert(`${count}件のデータをインポートしました。`);
+  };
+  reader.readAsText(file);
+  ev.target.value = "";
+});
+
+/* ===================================================== デモデータ ===================================================== */
+function seedDemo() {
+  if (Object.keys(entries).length && !confirm("既存データにデモデータ（28日分）を追記します。よろしいですか？")) return;
+  const today = new Date();
+  for (let i = 27; i >= 0; i--) {
+    const d = new Date(today); d.setDate(today.getDate() - i);
+    const date = todayStr(d);
+    const dow = d.getDay();
+    const weekend = dow === 0 || dow === 6;
+    const sleep = Math.max(30, Math.min(100, Math.round(70 + (Math.random()-0.5)*36 - (weekend ? 6 : 0))));
+    const sns = Math.max(0, Math.min(60, Math.round((weekend ? 24 : 12) + (Math.random()-0.4)*30)));
+    const masturbation = Math.random() < (sns > 25 ? 0.4 : 0.15);
+    const impulseBuy = Math.random() < 0.12;
+    const snack = Math.random() < (sns > 25 ? 0.35 : 0.18);
+    const yoga = Math.random() < 0.4, reading = Math.random() < 0.55, walk = Math.random() < 0.5;
+    const instrument = Math.random() < 0.3, creative = Math.random() < 0.35, conversation = Math.random() < 0.45;
+    const hb = [yoga,reading,walk,instrument,creative,conversation].filter(Boolean).length;
+    const focus = Math.max(1, Math.min(10, Math.round(sleep/12 - (masturbation?2:0) - sns/30 + hb*0.4 + (Math.random()-0.5)*2)));
+    const energy = Math.max(1, Math.min(10, Math.round(sleep/13 + hb*0.3 - (masturbation?1:0) + (Math.random()-0.5)*2)));
+    const mood = Math.max(1, Math.min(10, Math.round((focus+energy)/2 + (Math.random()-0.5)*2)));
+    const caffeine = ["morning","morning","noon","none"][Math.floor(Math.random()*4)];
+    entries[date] = { date, sleepQuality: sleep, snsMinutes: sns, energy, focus, mood,
+      masturbation, impulseBuy, snack, yoga, reading, walk, instrument, creative, conversation, caffeine };
+  }
+  persist();
+  renderAll();
+}
+$("btn-demo").addEventListener("click", seedDemo);
+
+/* ===================================================== 描画 ===================================================== */
+$("period-filter").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  periodDays = +b.dataset.days;
+  $("period-filter").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+  renderAll();
+});
+
+function renderAll() {
+  const series = computeSeries(sortedEntries());
+  const has = series.length > 0;
+  $("dashboard").style.display = has ? "" : "none";
+  $("empty-state").style.display = has ? "none" : "";
+  if (!has) return;
+  renderKPI(series);
+  renderCharts(series);
+  renderInsights(series);
+}
+
+fillForm(todayStr());
+renderAll();
+</script>
+</body>
+</html>
