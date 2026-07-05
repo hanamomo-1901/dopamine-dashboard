@@ -233,7 +233,7 @@
 
     <div style="margin-top:18px; font-size:13px; font-weight:700; color:var(--red);">衝動行動</div>
     <div class="toggle-grid">
-      <label class="toggle-row"><span>マスターベーション</span><span class="switch"><input type="checkbox" id="f-masturbation"><span class="track warn"></span></span></label>
+      <label class="toggle-row"><span>MB</span><span class="switch"><input type="checkbox" id="f-masturbation"><span class="track warn"></span></span></label>
       <label class="toggle-row"><span>衝動買い</span><span class="switch"><input type="checkbox" id="f-impulseBuy"><span class="track warn"></span></span></label>
       <label class="toggle-row"><span>スナック菓子</span><span class="switch"><input type="checkbox" id="f-snack"><span class="track warn"></span></span></label>
     </div>
@@ -338,7 +338,7 @@ const HABITS = [
   ["yoga","ヨガ"],["reading","読書"],["walk","散歩"],
   ["instrument","楽器練習"],["creative","創作活動"],["conversation","深い会話"]
 ];
-const IMPULSES = [["masturbation","マスターベーション"],["impulseBuy","衝動買い"],["snack","スナック菓子"]];
+const IMPULSES = [["masturbation","MB"],["impulseBuy","衝動買い"],["snack","スナック菓子"]];
 
 let entries = load();
 let periodDays = 28;
@@ -682,7 +682,7 @@ function renderInsights(series) {
   const m = diffInsight(s, e => e.masturbation, e => e.focus);
   if (m) cards.push({
     tag: "衝動行動 × 集中力", cls: m.withMean < m.withoutMean ? "negative" : "positive",
-    text: `マスターベーションがあった日の集中力は平均 <strong>${fmt1(m.withMean)}点</strong>、なかった日は <strong>${fmt1(m.withoutMean)}点</strong>（差：${fmt1(m.withoutMean - m.withMean)}点）`
+    text: `MBがあった日の集中力は平均 <strong>${fmt1(m.withMean)}点</strong>、なかった日は <strong>${fmt1(m.withoutMean)}点</strong>（差：${fmt1(m.withoutMean - m.withMean)}点）`
   });
 
   // 睡眠→翌日の集中力
